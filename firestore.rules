@@ -1,0 +1,37 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Allow admins to read and write everything
+    match /admins/{document=**} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.uid in resource.data.authorizedUsers;
+      allow create: if false; // Admins should be created manually in Firebase Console
+    }
+    
+    // Players collection - public read for authentication, admin write
+    match /players/{playerId} {
+      allow read: if true; // Anyone can read to authenticate with password
+      allow create: if request.auth != null;
+      allow delete: if request.auth != null;
+      // Allow updates from authenticated admins OR if only updating view tracking fields
+      allow update: if request.auth != null || 
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastViewedAt', 'viewCount']));
+    }
+    
+    // Orders collection - create by anyone, read/update by admins
+    match /orders/{orderId} {
+      allow create: if true; // Anyone can create an order
+      allow read: if request.auth != null || resource.data.playerId == request.auth.uid;
+      allow update: if request.auth != null;
+      allow delete: if request.auth != null;
+    }
+    
+    // Order items subcollection
+    match /orders/{orderId}/items/{itemId} {
+      allow create: if true;
+      allow read: if request.auth != null;
+      allow update: if request.auth != null;
+      allow delete: if request.auth != null;
+    }
+  }
+}
